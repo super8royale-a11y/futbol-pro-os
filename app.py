@@ -10,8 +10,8 @@ st.set_page_config(page_title="Fútbol Pro OS", page_icon="⚽", layout="centere
 @st.cache_resource
 def conectar_sheets():
     scopes = [
-    "https:" + chr(47)*2 + "googleapis.com" + chr(47) + "auth" + chr(47) + "spreadsheets",
-    "https:" + chr(47)*2 + "googleapis.com" + chr(47) + "auth" + chr(47) + "drive"
+    "https:" + chr(47)*2 + "www.googleapis.com" + chr(47) + "auth" + chr(47) + "spreadsheets",
+    "https:" + chr(47)*2 + "www.googleapis.com" + chr(47) + "auth" + chr(47) + "drive"
     ]
     creds = Credentials.from_service_account_info(st.secrets["gcp_service_account"], scopes=scopes)
     client = gspread.authorize(creds)

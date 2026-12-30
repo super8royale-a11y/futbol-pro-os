@@ -1,0 +1,201 @@
+import streamlit as st
+import pandas as pd
+import requests
+from datetime import datetime
+import gspread
+from google.oauth2.service_account import Credentials
+
+st.set_page_config(page_title="Fútbol Pro OS", page_icon="⚽", layout="centered")
+
+@st.cache_resource
+def conectar_sheets():
+    scopes = [
+        "https://googleapis.com",
+        "https://googleapis.com"
+    ]
+    creds = Credentials.from_service_account_info(st.secrets["gcp_service_account"], scopes=scopes)
+    client = gspread.authorize(creds)
+    return client.open("Bitacora_Futbol_Pro")
+
+@st.cache_data(ttl=1800)
+def obtener_clima_mexicali():
+    try:
+        url = "https://open-meteo.com"
+        r = requests.get(url, timeout=5).json()
+        temp = r["current"]["temperature_2m"]
+        hum = r["current"]["relative_humidity_2m"]
+        return f"{temp}°C ({hum}% hum)", temp
+    except Exception:
+        return "No disponible", None
+
+RUTINAS_SEMANA = {
+    "Monday": {
+        "titulo": "🔵 Lunes: Fuerza + Sacro & Pared",
+        "manana": [
+            "9:00 AM — Prevención: Dead bug (3x10), Plancha toque hombro (3x12), Caminata lateral liga corta (3x12), Step-down lento (3x8), Balance unipodal descalzo (2x30s)",
+            "Fuerza (mochila cargada): RDL unilateral (3x10), Split squat (3x10), Step-up escalón (3x10), Remo (3x12), Flexiones (3x12)"
+        ],
+        "tarde": ["5:00 PM — Pared cemento con Tenis Sala: 25-30 min pases 1 y 2 toques + control orientado (grabar clip 1-2 min)"],
+        "calzado": "Descalzo / Tenis Sala"
+    },
+    "Tuesday": {
+        "titulo": "🟡 Martes: Tobillo & Pliometría / Amolde FxG",
+        "manana": ["9:00 AM — Prevención base (15 min) + Isométricos peroneos contra pared/mueble (3x15s) + Dorsiflexión tobillo (2x10)"],
+        "tarde": [
+            "5:00 PM — Cancha con Adidas Deportivo II FxG: Pogos (3x15), Saltos suaves (3x8), Slalom conos y conducción (35-45 min)",
+            "Post-cancha: Limpiar tenis con trapo húmedo, sacar lengüeta y guardar en bolsa de malla"
+        ],
+        "calzado": "Adidas Deportivo II FxG"
+    },
+    "Wednesday": {
+        "titulo": "⚪ Miércoles: Recuperación en Bici Estática",
+        "manana": [
+            "9:30 AM — Bicicleta estática: 25-30 min ritmo suave-moderado (cero impacto)",
+            "Movilidad cadera/tobillo (10 min) + Dead bug y Bird dog suaves"
+        ],
+        "tarde": ["Tarde libre de impacto (enfócate en hidratación y comidas)"],
+        "calzado": "Tenis cómodos / Descalzo"
+    },
+    "Thursday": {
+        "titulo": "🔴 Jueves: Fuerza + Pubalgia & Pared Control",
+        "manana": [
+            "9:00 AM — Prevención base (15 min) + Sentadilla mochila (3x12), Split squat (3x10)",
+            "Pubalgia: Copenhagen plank en silla/sillón (3x15-20s) + Aductor squeeze con balón (3x15s)"
+        ],
+        "tarde": ["5:00 PM — Pared cemento con Tenis Sala: Control orientado tras rebote y salida a conos (25-30 min + clip)"],
+        "calzado": "Descalzo / Tenis Sala"
+    },
+    "Friday": {
+        "titulo": "🟢 Viernes: Activación & Velocidad + Tiros",
+        "manana": ["9:00 AM — Prevención base (15 min) + Nordic hamstring en cojín (3x5) + Activación glúteo con liga corta"],
+        "tarde": ["5:00 PM — Cancha con Adidas FxG: Sprints 10-20m (70%->100%), Frenado 3-4 pasos, Cortes 45°/90° y Tiros a gol (clip 1-3 min)"],
+        "calzado": "Adidas Deportivo II FxG"
+    },
+    "Saturday": {
+        "titulo": "⚡ Sábado: Potencia & Finalización bajo Fatiga",
+        "manana": ["9:30 AM — Prevención base (15 min) + Movilidad articular"],
+        "tarde": ["5:00 PM — Cancha con Adidas FxG: Skater bounds (3x8), Snap down (3x8), Circuitos de control y definición (45 min)"],
+        "calzado": "Adidas Deportivo II FxG"
+    },
+    "Sunday": {
+        "titulo": "🟣 Domingo: Descarga Total & Crecimiento",
+        "manana": ["10:00 AM — Caminata ligera 20 min o Bici estática muy suave 15 min + Estiramientos completos"],
+        "tarde": ["Descanso total, sueño reparador y cumplimiento calórico"],
+        "calzado": "Sandalias / Descanso"
+    }
+}
+
+try:
+    sheet = conectar_sheets()
+    ws = sheet.sheet1
+    datos_previos = pd.DataFrame(ws.get_all_records())
+    sheet_ok = True
+except Exception:
+    datos_previos = pd.DataFrame()
+    sheet_ok = False
+
+def selector_con_memoria(titulo, columna, opciones_base):
+    opciones = list(opciones_base)
+    if not datos_previos.empty and columna in datos_previos.columns:
+        guardadas = [x for x in datos_previos[columna].dropna().unique() if x and x not in opciones]
+        opciones.extend(guardadas)
+    elegida = st.pills(titulo, opciones + ["➕ Otra..."], selection_mode="single", key=f"pill_{columna}")
+    if elegida == "➕ Otra...":
+        return st.text_input(f"Nueva opción para {titulo} (se guardará):", key=f"txt_{columna}")
+    return elegida
+
+st.sidebar.title("⚽ Fútbol Pro OS")
+clima_str, temp_actual = obtener_clima_mexicali()
+st.sidebar.caption(f"📅 {datetime.now().strftime('%d/%m/%Y')} | 🌡️ {clima_str}")
+
+apartado = st.sidebar.radio(
+    "Ir al apartado:",
+    ["🏋️ 1. Entreno y Semáforo", "🍽️ 2. Comidas por Horario", "📝 3. Bitácora Diaria", "📊 4. Tendencias"]
+)
+
+hoy_en = datetime.now().strftime("%A")
+rutina_hoy = RUTINAS_SEMANA.get(hoy_en, RUTINAS_SEMANA["Monday"])
+
+if apartado == "🏋️ 1. Entreno y Semáforo":
+    st.header(rutina_hoy["titulo"])
+    st.info(f"👟 **Calzado de hoy:** {rutina_hoy['calzado']}")
+
+    st.subheader("🚦 Semáforo de Seguridad")
+    c1, c2 = st.columns(2)
+    d_sacro = c1.slider("Dolor Sacro (0-10)", 0, 10, 0)
+    d_rodilla = c1.slider("Dolor Rodilla (0-10)", 0, 10, 0)
+    d_tobillo = c2.slider("Dolor Tobillo (0-10)", 0, 10, 0)
+    d_pubalgia = c2.slider("Dolor Pubalgia (0-10)", 0, 10, 0)
+
+    max_dolor = max(d_sacro, d_rodilla, d_tobillo, d_pubalgia)
+    if max_dolor <= 2:
+        st.success("🟢 VERDE: Dolor ≤ 2. Entrena normal al 100%.")
+    elif max_dolor <= 5:
+        st.warning("🟡 AMARILLO: Dolor 3–5. Reduce carga y saltos un 20–30%.")
+    else:
+        st.error("🔴 ROJO: Dolor > 5. Solo prevención suave y bici estática.")
+
+    st.divider()
+    st.subheader("🌅 Sesión Mañana (Casa)")
+    for t in rutina_hoy["manana"]:
+        st.checkbox(t, key=f"am_{t}")
+
+    st.subheader("🌇 Sesión Tarde (Cancha / Pared)")
+    for t in rutina_hoy["tarde"]:
+        st.checkbox(t, key=f"pm_{t}")
+
+elif apartado == "🍽️ 2. Comidas por Horario":
+    st.header("🍽️ Plan de Comidas Espaciadas")
+    st.caption("Meta: 2,300–2,500 kcal | 90–105 g Proteína | Caldo de pollo base + comidas ligeras")
+
+    horario = st.selectbox(
+        "Selecciona el horario de comida:",
+        [
+            "8:00 AM — Desayuno Ligero (1h antes de entrenar en casa)",
+            "10:30 AM — Post-Entreno Mañana (Licuado Proteína Chocolate)",
+            "1:30 PM — Comida Fuerte: Caldo de Pollo / Colado o Chicken Bake",
+            "4:15 PM — Snack Rápido Pre-Cancha (45 min antes)",
+            "7:30 PM — Cena Recuperadora"
+        ]
+    )
+
+    st.divider()
+    if "8:00 AM" in horario:
+        st.subheader("🍳 8:00 AM — Desayuno Ligero Pre-Casa")
+        st.markdown("- **Opción A:** 2 huevos revueltos + 2 tortillas de maíz + 1/2 aguacate.\n- **Opción B:** 1 taza de avena cocida con leche y 1 plátano en rodajas.")
+        st.checkbox("✅ Desayuno completado", key="meal_1")
+
+    elif "10:30 AM" in horario:
+        st.subheader("🍫 10:30 AM — Licuado Post-Entreno Mañana")
+        st.markdown("- **Ingredientes:** 1 *scoop* de proteína de chocolate + 250 ml de leche + 1 plátano (o 1/2 taza de avena).\n- **Preparación:** Licúa 30 segundos con hielo al terminar tu sesión de casa.")
+        st.checkbox("✅ Licuado tomado", key="meal_2")
+
+    elif "1:30 PM" in horario:
+        st.subheader("🍲 1:30 PM — Comida Fuerte (3.5h antes de cancha)")
+        st.write("**¿Por qué el caldo aquí?** El caldo colado / caldo de pollo aporta colágeno (excelente para tendones, sacro y rodilla), electrolitos y proteína de digestión muy ligera.")
+        st.markdown("- **Base Fija (Caldo):** 1 plato grande de **caldo colado / caldo de pollo** con 120–150 g de pollo deshebrado o pieza + 1 taza de arroz (dentro del caldo o aparte) + 2–3 tortillas de maíz.\n- **Opción Alterna:** 1 **Chicken Bake** entero (ideal a esta hora o en día de descanso).")
+        st.checkbox("✅ Comida fuerte completada", key="meal_3")
+
+    elif "4:15 PM" in horario:
+        st.subheader("⚡ 4:15 PM — Snack Rápido Pre-Cancha")
+        st.markdown("- **Qué comer:** 1 rebanada de pan tostado con crema de cacahuate y un toque de miel, o 1 plátano solo.")
+        st.checkbox("✅ Snack pre-cancha completado", key="meal_4")
+
+    elif "7:30 PM" in horario:
+        st.subheader("🌮 7:30 PM — Cena Recuperadora")
+        st.markdown("- **Opción A:** 2–3 quesadillas con queso Oaxaca/panela y pollo deshebrado o huevo + 1/2 taza de frijoles.\n- **Opción B:** Taza de **caldo colado caliente** + 2 quesadillas de pollo.")
+        st.checkbox("✅ Cena completada", key="meal_5")
+
+elif apartado == "📝 3. Bitácora Diaria":
+    st.header("📝 Registro Rápido del Día")
+    bloque = st.radio("¿Qué momento vas a registrar?", ["🌅 Mañana (Sueño y Ánimo)", "⚽ Entreno / Cancha", "🌙 Noche (Comida y Pantalla)"], horizontal=True)
+    st.divider()
+
+    if "Mañana" in bloque:
+        horas_sueno = st.number_input("Horas de sueño (corrige si la app se equivocó):", 0.0, 14.0, 7.5, 0.25)
+        volvio_dormir = st.radio("¿Te volviste a dormir?", ["No, a la primera", "Sí, 10-20 min", "Sí, más de 30 min"])
+        habitos_am = st.multiselect("Hábitos al despertar:", ["Tomé vaso de agua", "Me lavé la cara", "Desayuné 8:00 AM"])
+        animo_am = selector_con_memoria("¿Cómo te sientes anímicamente?", "animo_am", ["Con energía", "Tranquilo", "Cansado", "Con desconfianza", "Estresado"])
+        if st.button("💾 Guardar Mañana", type="primary"):
+
+  

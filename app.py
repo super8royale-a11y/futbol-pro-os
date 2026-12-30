@@ -20,7 +20,7 @@ def conectar_sheets():
 @st.cache_data(ttl=1800)
 def obtener_clima_mexicali():
     try:
-         url = "://https://open-meteo.com"
+        url = "://https://open-meteo.com"
         r = requests.get(url, timeout=5).json()
         temp = r["current"]["temperature_2m"]
         hum = r["current"]["relative_humidity_2m"]

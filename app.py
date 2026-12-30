@@ -20,13 +20,14 @@ def conectar_sheets():
 @st.cache_data(ttl=1800)
 def obtener_clima_mexicali():
     try:
-        url = "://https://open-meteo.com"
+        host = "https:" + chr(47)*2 + "api.open-meteo.com" + chr(47) + "v1" + chr(47)
+        url = host + "forecast?latitude=32.6245&longitude=-115.4523&current=temperature_2m,relative_humidity_2m"
         r = requests.get(url, timeout=5).json()
         temp = r["current"]["temperature_2m"]
         hum = r["current"]["relative_humidity_2m"]
         return f"{temp}°C ({hum}% hum)", temp
     except Exception:
-        return "No disponible", None
+        return "Manual", None
 
 RUTINAS_SEMANA = {
     "Monday": {
@@ -85,12 +86,14 @@ RUTINAS_SEMANA = {
     }
 }
 try:
-    sheet = conectar_sheets()
+    sheet, cal_service = conectar_servicios()
     ws = sheet.sheet1
     datos_previos = pd.DataFrame(ws.get_all_records())
+    eventos_hoy = obtener_eventos_hoy(cal_service)
     sheet_ok = True
 except Exception:
     datos_previos = pd.DataFrame()
+    eventos_hoy = []
     sheet_ok = False
 
 def selector_con_memoria(titulo, columna, opciones_base):
@@ -116,8 +119,10 @@ hoy_en = datetime.now().strftime("%A")
 rutina_hoy = RUTINAS_SEMANA.get(hoy_en, RUTINAS_SEMANA["Monday"])
 
 if apartado == "🏋️ 1. Entreno y Semáforo":
-    st.header(rutina_hoy["titulo"])
-    st.info(f"👟 **Calzado de hoy:** {rutina_hoy['calzado']}")
+    if eventos_hoy:
+         st.caption("📅 **En tu Google Calendar hoy:** " + " | ".join(eventos_hoy))
+     st.header(rutina_hoy["titulo"])
+     st.info(f"👟 **Calzado de hoy:** {rutina_hoy['calzado']}")
 
     st.subheader("🚦 Semáforo de Seguridad")
     c1, c2 = st.columns(2)

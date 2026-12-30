@@ -120,9 +120,9 @@ rutina_hoy = RUTINAS_SEMANA.get(hoy_en, RUTINAS_SEMANA["Monday"])
 
 if apartado == "🏋️ 1. Entreno y Semáforo":
     if eventos_hoy:
-         st.caption("📅 **En tu Google Calendar hoy:** " + " | ".join(eventos_hoy))
-      st.header(rutina_hoy["titulo"])
-     st.info(f"👟 **Calzado de hoy:** {rutina_hoy['calzado']}")
+        st.caption("📅 **En tu Google Calendar hoy:** " + " | ".join(eventos_hoy))
+    st.header(rutina_hoy["titulo"])
+    st.info(f"👟 **Calzado de hoy:** {rutina_hoy['calzado']}")
 
     st.subheader("🚦 Semáforo de Seguridad")
     c1, c2 = st.columns(2)

@@ -9,9 +9,9 @@ st.set_page_config(page_title="Fútbol Pro OS", page_icon="⚽", layout="centere
 
 @st.cache_resource
 def conectar_sheets():
-    scopes = [
-        "https://googleapis.com",
-        "https://googleapis.com"
+       scopes = [
+    "https:" + chr(47)*2 + "https://googleapis.com" + chr(47) + "auth" + chr(47) + "spreadsheets",
+    "https:" + chr(47)*2 + "https://googleapis.com" + chr(47) + "auth" + chr(47) + "drive"
     ]
     creds = Credentials.from_service_account_info(st.secrets["gcp_service_account"], scopes=scopes)
     client = gspread.authorize(creds)
@@ -20,7 +20,7 @@ def conectar_sheets():
 @st.cache_data(ttl=1800)
 def obtener_clima_mexicali():
     try:
-        url = "https://open-meteo.com"
+         url = "://https://open-meteo.com"
         r = requests.get(url, timeout=5).json()
         temp = r["current"]["temperature_2m"]
         hum = r["current"]["relative_humidity_2m"]
@@ -84,7 +84,6 @@ RUTINAS_SEMANA = {
         "calzado": "Sandalias / Descanso"
     }
 }
-
 try:
     sheet = conectar_sheets()
     ws = sheet.sheet1
@@ -143,7 +142,6 @@ if apartado == "🏋️ 1. Entreno y Semáforo":
     st.subheader("🌇 Sesión Tarde (Cancha / Pared)")
     for t in rutina_hoy["tarde"]:
         st.checkbox(t, key=f"pm_{t}")
-
 elif apartado == "🍽️ 2. Comidas por Horario":
     st.header("🍽️ Plan de Comidas Espaciadas")
     st.caption("Meta: 2,300–2,500 kcal | 90–105 g Proteína | Caldo de pollo base + comidas ligeras")
@@ -197,5 +195,66 @@ elif apartado == "📝 3. Bitácora Diaria":
         habitos_am = st.multiselect("Hábitos al despertar:", ["Tomé vaso de agua", "Me lavé la cara", "Desayuné 8:00 AM"])
         animo_am = selector_con_memoria("¿Cómo te sientes anímicamente?", "animo_am", ["Con energía", "Tranquilo", "Cansado", "Con desconfianza", "Estresado"])
         if st.button("💾 Guardar Mañana", type="primary"):
+            st.session_state["reg_am"] = {
+                "sueno": horas_sueno, "dormir": volvio_dormir,
+                "habitos": ", ".join(habitos_am), "animo": animo_am or ""
+            }
+            st.success("Guardado temporalmente. En la noche presiona 'Enviar Registro Completo'.")
 
-  
+    elif "Entreno" in bloque:
+        animo_cancha = selector_con_memoria("Mentalidad antes de entrar:", "animo_cancha", ["Al 100% confiado", "Un poco cansado", "Con desconfianza", "Enfocado"])
+        comida_pre = selector_con_memoria("¿Qué comiste antes?", "comida_pre", ["Desayuno 8am + Snack 4:15pm", "Pan crema cacahuate + plátano", "En ayunas"])
+        rpe = st.slider("🔵 RPE (Fatiga 1-10)", 1, 10, 6)
+        dolor_max = st.slider("🚦 Dolor máximo hoy (0-10)", 0, 10, 0)
+        c_v1, c_v2 = st.columns(2)
+        tiros_tot = c_v1.number_input("Tiros/Pases intentados (video):", 0, 500, 0)
+        tiros_ok = c_v2.number_input("Tiros/Pases acertados:", 0, 500, 0)
+        banda = selector_con_memoria("Banda / Posición:", "banda", ["Solo entreno", "Extremo Izquierdo", "Extremo Derecho", "Lateral"])
+        notas = st.text_area("Comentarios / Pensamientos en el carro:")
+        if st.button("💾 Guardar Entreno", type="primary"):
+            st.session_state["reg_ent"] = {
+                "cancha": animo_cancha or "", "pre": comida_pre or "",
+                "rpe": rpe, "dolor": dolor_max, "tot": tiros_tot, "ok": tiros_ok,
+                "banda": banda or "", "notas": notas
+            }
+            st.success("Entreno listo para sincronizar.")
+
+    elif "Noche" in bloque:
+        horas_cel = st.number_input("Horas de uso del celular hoy:", 0.0, 16.0, 3.0, 0.5)
+        apps_top = st.multiselect("Apps más usadas:", ["YouTube", "TikTok", "Instagram", "WhatsApp", "Juegos", "Estudio/IA"])
+        prot_ok = st.checkbox("🍫 Tomé mi scoop de proteína de chocolate (10:30 AM)")
+        agua_ok = st.checkbox("💧 Cumplí 2.5 - 3 L de agua")
+        comida_fuerte = selector_con_memoria("Comida fuerte (1:30 PM):", "comida_fuerte", ["Caldo colado / Caldo de pollo + arroz", "Chicken Bake", "Pollo/Carne con arroz", "Quesadillas + Caldo"])
+        social = st.text_input("Interacción social / Sentimientos del día:")
+
+        if st.button("🚀 Enviar Registro Completo del Día a Google Sheets", type="primary"):
+            am = st.session_state.get("reg_am", {"sueno": 7.5, "dormir": "No registrado", "habitos": "", "animo": ""})
+            ent = st.session_state.get("reg_ent", {"cancha": "", "pre": "", "rpe": 5, "dolor": 0, "tot": 0, "ok": 0, "banda": "Solo entreno", "notas": ""})
+            eficiencia = round((ent.get("ok", 0) / ent.get("tot", 1) * 100), 1) if ent.get("tot", 0) > 0 else 0
+            fila = [
+                datetime.now().strftime("%Y-%m-%d %H:%M"), hoy_en, temp_actual or "",
+                am.get("sueno", 7.5), am.get("dormir", ""), am.get("habitos", ""), am.get("animo", ""),
+                ent.get("cancha", ""), ent.get("pre", ""), ent.get("rpe", 5), ent.get("dolor", 0),
+                ent.get("tot", 0), ent.get("ok", 0), eficiencia, ent.get("banda", ""), ent.get("notas", ""),
+                horas_cel, ", ".join(apps_top), "Sí" if prot_ok else "No", "Sí" if agua_ok else "No",
+                comida_fuerte or "", social
+            ]
+            if sheet_ok:
+                ws.append_row(fila)
+                st.success("✅ ¡Todo el día guardado en Google Sheets!")
+            else:
+                st.warning("⚠️ Conecta primero tus credenciales de Google Sheets.")
+
+elif apartado == "📊 4. Tendencias":
+    st.header("📊 Análisis de Tendencias")
+    if sheet_ok and not datos_previos.empty and len(datos_previos) >= 3:
+        st.dataframe(datos_previos.tail(7), use_container_width=True)
+        if "rpe" in datos_previos.columns and "dia" in datos_previos.columns:
+            st.subheader("Fatiga promedio (RPE) por día")
+            st.bar_chart(datos_previos.groupby("dia")["rpe"].mean())
+        if "horas_sueno" in datos_previos.columns and "eficiencia" in datos_previos.columns:
+            st.subheader("Sueño vs. Efectividad Técnica (%)")
+            st.scatter_chart(datos_previos, x="horas_sueno", y="eficiencia")
+    else:
+        st.info("Guarda al menos 3 días de registros para activar tus gráficas de correlación.")
+
